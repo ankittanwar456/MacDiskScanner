@@ -112,7 +112,7 @@ final class Updater: ObservableObject {
     private func offer(_ release: ReleaseInfo, userInitiated: Bool) -> Bool {
         let alert = NSAlert()
         alert.messageText = "DiskScanner \(release.version) is available"
-        var notes = (release.body ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var notes = (release.body ?? "").replacingOccurrences(of: "**", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
         if notes.count > 700 { notes = String(notes.prefix(700)) + "…" }
         alert.informativeText = "You have version \(currentVersion). Install the update now? DiskScanner will relaunch."
             + (notes.isEmpty ? "" : "\n\n" + notes)
