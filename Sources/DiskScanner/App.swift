@@ -4,6 +4,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            Updater.shared.checkOnLaunchIfDue()
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -12,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct DiskScannerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = ScanModel()
+    @StateObject private var updater = Updater.shared
 
     var body: some Scene {
         Window("DiskScanner", id: "main") {
@@ -19,7 +24,10 @@ struct DiskScannerApp: App {
                 .environmentObject(model)
         }
         .defaultSize(width: 1280, height: 860)
-        .commands { ScanCommands(model: model) }
+        .commands {
+            ScanCommands(model: model)
+            UpdateCommands(updater: updater)
+        }
     }
 }
 
@@ -68,6 +76,18 @@ struct ScanCommands: Commands {
                 .disabled(!model.canRemoveContents(of: model.selection))
             Divider()
             Button("Reset “Move to Trash” Confirmation") { UserDefaults.standard.removeObject(forKey: "SkipTrashConfirmation") }
+        }
+    }
+}
+
+struct UpdateCommands: Commands {
+    @ObservedObject var updater: Updater
+
+    var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") { updater.check(userInitiated: true) }
+                .disabled(updater.isBusy)
+            Toggle("Check for Updates Automatically", isOn: $updater.checksAutomatically)
         }
     }
 }

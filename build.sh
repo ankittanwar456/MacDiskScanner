@@ -6,6 +6,8 @@ cd "$(dirname "$0")"
 swift build -c release
 BIN="$(swift build -c release --show-bin-path)/DiskScanner"
 APP="build/DiskScanner.app"
+VERSION="$(tr -d '[:space:]' < VERSION)"
+BUILD_NUMBER="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
 
 if [ ! -f build/AppIcon.icns ]; then
   rm -rf build/AppIcon.iconset
@@ -28,8 +30,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>DiskScanner</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key><true/>
@@ -38,7 +40,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 codesign --force --sign - "$APP"
-echo "Built $APP"
+echo "Built $APP ($VERSION, build $BUILD_NUMBER)"
+
+if [ "${1:-}" = "--zip" ]; then
+  rm -f build/DiskScanner.zip
+  ditto -c -k --keepParent "$APP" build/DiskScanner.zip
+  echo "Packaged build/DiskScanner.zip"
+fi
 
 if [ "${1:-}" = "--install" ]; then
   rm -rf /Applications/DiskScanner.app
