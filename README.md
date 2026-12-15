@@ -29,6 +29,12 @@ scripts/release.sh 1.2.0
 
 That bumps `VERSION`, commits, tags `v1.2.0` and pushes. The [Release workflow](.github/workflows/release.yml) then builds the app on a macOS runner and attaches `DiskScanner.zip` to a GitHub release, which installed copies pick up.
 
+GitHub's Apple Silicon runners are sometimes short on capacity, and a queued job can be dropped with "The job was not acquired by Runner". To retry, push the same tag again:
+
+```bash
+git push origin :refs/tags/v1.2.0 && git push origin v1.2.0
+```
+
 ## Full Disk Access
 
 macOS hides some folders (Mail, Messages, Safari, other apps' containers) unless the app has Full Disk Access. Install to /Applications, then add DiskScanner under System Settings → Privacy & Security → Full Disk Access and rescan. The build is ad-hoc signed, so after a rebuild or an update macOS may stop honouring the grant: switch DiskScanner off and on again in that list.
