@@ -71,6 +71,16 @@ enum NodeMenu {
         let removable = model.canRemove(nodes)
         menu.addItem(ActionMenuItem("Move to Trash", symbol: "trash", enabled: removable) { model.remove(nodes, mode: .trash) })
         menu.addItem(ActionMenuItem("Delete Immediately…", symbol: "xmark.bin", enabled: removable) { model.remove(nodes, mode: .permanent) })
+        if nodes.contains(where: \.isDirectory) {
+            let emptiable = model.canRemoveContents(of: nodes)
+            menu.addItem(.separator())
+            menu.addItem(ActionMenuItem("Move Folder Contents to Trash", symbol: "trash.slash", enabled: emptiable) {
+                model.removeContents(of: nodes, mode: .trash)
+            })
+            menu.addItem(ActionMenuItem("Delete Folder Contents Immediately…", symbol: "xmark.bin", enabled: emptiable) {
+                model.removeContents(of: nodes, mode: .permanent)
+            })
+        }
         return menu
     }
 }

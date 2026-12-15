@@ -212,6 +212,21 @@ final class ScanModel: ObservableObject {
         let targets = removableTargets(nodes)
         guard !targets.isEmpty, !isRemoving else { NSSound.beep(); return }
         guard confirmRemoval(of: targets, mode: mode) else { return }
+        performRemoval(of: targets, mode: mode)
+    }
+
+    func canRemoveContents(of nodes: [FileNode]) -> Bool { !contentTargets(of: nodes).isEmpty && !isRemoving }
+
+    func removeContents(of nodes: [FileNode], mode: RemovalMode) {
+        let folders = emptiableFolders(nodes)
+        let targets = contentTargets(of: nodes)
+        guard !targets.isEmpty, !isRemoving else { NSSound.beep(); return }
+        let subject = folders.count == 1 ? "the contents of “\(folders[0].name)”" : "the contents of \(folders.count) folders"
+        guard confirmRemoval(of: targets, mode: mode, subject: subject, alwaysAsk: true) else { return }
+        performRemoval(of: targets, mode: mode)
+    }
+
+    private func performRemoval(of targets: [FileNode], mode: RemovalMode) {
 
         let jobs = targets.map { ($0, $0.url) }
         let urls = jobs.map(\.1)
@@ -309,6 +324,23 @@ final class ScanModel: ObservableObject {
         return candidates.filter { node in !node.ancestors.contains { set.contains($0) } }
     }
 
+    private func emptiableFolders(_ nodes: [FileNode]) -> [FileNode] {
+        nodes.filter { node in
+            node.isDirectory && !node.isSynthetic && !node.isDeleted && !node.children.isEmpty
+                && (!Self.isProtected(node.path) || Self.emptiablePersonalFolders.contains(node.path))
+        }
+    }
+
+    private func contentTargets(of nodes: [FileNode]) -> [FileNode] {
+        removableTargets(emptiableFolders(nodes).flatMap(\.children))
+    }
+
+    // Protected from deletion themselves, but emptying them is a normal cleanup.
+    private static let emptiablePersonalFolders: Set<String> = {
+        let home = NSHomeDirectory()
+        return Set(["/Desktop", "/Documents", "/Downloads", "/Pictures", "/Movies", "/Music"].map { home + $0 })
+    }()
+
     private static let protectedPaths: Set<String> = {
         let home = NSHomeDirectory()
         var paths: Set<String> = ["/", "/System", "/Library", "/Applications", "/Users", "/private", "/usr", "/bin",
@@ -325,19 +357,20 @@ final class ScanModel: ObservableObject {
         protectedPaths.contains(path) || VolumeInfo.mounted().contains { $0.path == path }
     }
 
-    private func confirmRemoval(of targets: [FileNode], mode: RemovalMode) -> Bool {
+    private func confirmRemoval(of targets: [FileNode], mode: RemovalMode, subject: String? = nil, alwaysAsk: Bool = false) -> Bool {
         let total = targets.reduce(Int64(0)) { $0 + $1.allocatedSize }
-        let subject = targets.count == 1 ? "“\(targets[0].name)”" : "\(targets.count) items"
+        let itemCount = targets.count == 1 ? "1 item" : "\(Format.count(Int64(targets.count))) items"
+        let subject = subject ?? (targets.count == 1 ? "“\(targets[0].name)”" : itemCount)
         let alert = NSAlert()
         switch mode {
         case .trash:
             let suppressKey = "SkipTrashConfirmation"
-            if UserDefaults.standard.bool(forKey: suppressKey) { return true }
+            if !alwaysAsk, UserDefaults.standard.bool(forKey: suppressKey) { return true }
             alert.messageText = "Move \(subject) to the Trash?"
-            alert.informativeText = "\(Format.bytes(total)) will be moved to the Trash. You can restore it from the Trash until you empty it."
+            alert.informativeText = "\(itemCount) (\(Format.bytes(total))) will be moved to the Trash. You can put them back from the Trash until you empty it."
             alert.addButton(withTitle: "Move to Trash")
             alert.addButton(withTitle: "Cancel")
-            alert.showsSuppressionButton = true
+            alert.showsSuppressionButton = !alwaysAsk
             alert.suppressionButton?.title = "Don't ask again for Move to Trash"
             let confirmed = alert.runModal() == .alertFirstButtonReturn
             if confirmed, alert.suppressionButton?.state == .on {
@@ -348,7 +381,7 @@ final class ScanModel: ObservableObject {
             alert.alertStyle = .critical
             alert.messageText = "Permanently delete \(subject)?"
             let list = targets.prefix(6).map { "• " + $0.path }.joined(separator: "\n")
-            alert.informativeText = "\(Format.bytes(total)) will be deleted immediately. This can't be undone.\n\n" + list
+            alert.informativeText = "\(itemCount) (\(Format.bytes(total))) will be deleted immediately. This can't be undone.\n\n" + list
                 + (targets.count > 6 ? "\n…and \(targets.count - 6) more" : "")
             alert.addButton(withTitle: "Delete")
             alert.addButton(withTitle: "Cancel")

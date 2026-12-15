@@ -62,6 +62,10 @@ struct ScanCommands: Commands {
             Button("Delete Immediately…") { model.remove(model.selection, mode: .permanent) }
                 .keyboardShortcut(.delete, modifiers: [.command, .option])
                 .disabled(!model.canRemove(model.selection))
+            Button("Move Folder Contents to Trash") { model.removeContents(of: model.selection, mode: .trash) }
+                .disabled(!model.canRemoveContents(of: model.selection))
+            Button("Delete Folder Contents Immediately…") { model.removeContents(of: model.selection, mode: .permanent) }
+                .disabled(!model.canRemoveContents(of: model.selection))
             Divider()
             Button("Reset “Move to Trash” Confirmation") { UserDefaults.standard.removeObject(forKey: "SkipTrashConfirmation") }
         }
