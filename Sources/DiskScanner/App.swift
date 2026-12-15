@@ -1,0 +1,69 @@
+import SwiftUI
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
+struct DiskScannerApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var model = ScanModel()
+
+    var body: some Scene {
+        Window("DiskScanner", id: "main") {
+            ContentView()
+                .environmentObject(model)
+        }
+        .defaultSize(width: 1280, height: 860)
+        .commands { ScanCommands(model: model) }
+    }
+}
+
+struct ScanCommands: Commands {
+    @ObservedObject var model: ScanModel
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("Scan Folder…") { model.chooseFolderAndScan() }
+                .keyboardShortcut("o")
+            Button("Rescan") { model.rescan() }
+                .keyboardShortcut("r")
+                .disabled(model.scanTargetPath == nil || model.isScanning)
+            Button("Stop Scan") { model.cancelScan() }
+                .keyboardShortcut(".")
+                .disabled(!model.isScanning)
+            Divider()
+            Button("Back to Volumes") { model.closeResults() }
+                .keyboardShortcut("w", modifiers: [.command, .shift])
+                .disabled(!model.hasResults && !model.isScanning)
+        }
+        CommandMenu("Item") {
+            Button("Reveal in Finder") { model.reveal(model.selection) }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+                .disabled(model.selection.isEmpty)
+            Button("Copy Path") { model.copyPaths(model.selection) }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .disabled(model.selection.isEmpty)
+            Divider()
+            Button("Zoom Treemap to Selection") { if let node = model.primarySelection { model.zoom(into: node) } }
+                .keyboardShortcut(.downArrow, modifiers: .command)
+                .disabled(model.primarySelection == nil)
+            Button("Zoom Out") { model.zoomOut() }
+                .keyboardShortcut(.upArrow, modifiers: .command)
+                .disabled(model.treemapRoot?.parent == nil)
+            Divider()
+            Button("Move to Trash") { model.remove(model.selection, mode: .trash) }
+                .keyboardShortcut(.delete, modifiers: .command)
+                .disabled(!model.canRemove(model.selection))
+            Button("Delete Immediately…") { model.remove(model.selection, mode: .permanent) }
+                .keyboardShortcut(.delete, modifiers: [.command, .option])
+                .disabled(!model.canRemove(model.selection))
+            Divider()
+            Button("Reset “Move to Trash” Confirmation") { UserDefaults.standard.removeObject(forKey: "SkipTrashConfirmation") }
+        }
+    }
+}
